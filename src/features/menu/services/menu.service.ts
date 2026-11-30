@@ -1,9 +1,18 @@
 import { unstable_cache } from "next/cache";
 import { MealPeriod, Prisma } from "@prisma/client";
 import prisma from "@/core/db/prisma";
-import type { DishValues, SetMenuValues } from "../validations/menu.schema";
+import { SiteRepository } from "@/features/site/repositories/site.repository";
+import { ALL_MEALS_ON, MealVisibilitySchema, type DishValues, type MealVisibility, type SetMenuValues } from "../validations/menu.schema";
 
 export const MENU_TAG = "daily-menu";
+export const MEALS_KEY = "menu.meals";
+
+/** Which meals show on the website (Admin > Menus switches). Missing = shown. */
+export async function readMealVisibility(propertyId: string): Promise<MealVisibility> {
+  const s = await SiteRepository.readSettings(propertyId, [MEALS_KEY]);
+  const parsed = MealVisibilitySchema.partial().safeParse(s.get(MEALS_KEY));
+  return { ...ALL_MEALS_ON, ...(parsed.success ? parsed.data : {}) };
+}
 const MEAL_ORDER: MealPeriod[] = ["BREAKFAST", "LUNCH", "DINNER", "ALL_DAY"];
 
 export interface DishRow {
@@ -35,6 +44,8 @@ export interface PublicMenu {
   date: string;
   currency: string;
   meals: { meal: MealPeriod; dishes: PublicMenuDish[] }[];
+  /** Every meal is switched off: the Food page leaves the section out. */
+  hidden?: boolean;
 }
 
 /** Today's date in Sri Lanka, "YYYY-MM-DD". The kitchen's day, not the server's. */
@@ -182,13 +193,17 @@ export const MenuService = {
       orderBy: { createdAt: "asc" },
     });
     if (!property) return null;
+    const shown = await readMealVisibility(property.id);
+    if (!MEAL_ORDER.some((m) => shown[m])) {
+      return { date: day, currency: property.baseCurrency || "LKR", meals: [], hidden: true };
+    }
     const rows = await prisma.dailyMenuItem.findMany({
       where: { propertyId: property.id, date: asDate(day), dish: { archivedAt: null } },
       select: { soldOut: true, dish: true },
     });
     if (!rows.length) return null;
     rows.sort((a, b) => a.dish.sortOrder - b.dish.sortOrder || a.dish.name.localeCompare(b.dish.name));
-    const meals = MEAL_ORDER.map((meal) => ({
+    const meals = MEAL_ORDER.filter((meal) => shown[meal]).map((meal) => ({
       meal,
       dishes: rows
         .filter((r) => r.dish.meal === meal)
@@ -202,11 +217,13 @@ export const MenuService = {
           imageUrl: r.dish.imageUrl,
         })),
     })).filter((m) => m.dishes.length > 0);
+    // Nothing left after hiding switched-off meals reads as "not posted yet".
+    if (!meals.length) return null;
     return { date: day, currency: property.baseCurrency || "LKR", meals };
   },
 };
 
-const cachedPublicMenu = unstable_cache((day: string) => MenuService.loadPublicMenu(day), ["daily-menu-v2"], {
+const cachedPublicMenu = unstable_cache((day: string) => MenuService.loadPublicMenu(day), ["daily-menu-v3"], {
   tags: [MENU_TAG],
   revalidate: 600,
 });

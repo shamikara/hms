@@ -128,7 +128,7 @@ export const HMS_NAVIGATION_CONFIG: NavGroup[] = [
         shortcut: "G V",
       },
       {
-        title: "Today's Menu",
+        title: "Menus",
         href: "/admin/menu",
         icon: ChefHat,
         roles: ["SUPER_ADMIN", "GENERAL_MANAGER", "RESORT_MANAGER", "RECEPTIONIST"],

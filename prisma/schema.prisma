@@ -47,6 +47,7 @@ model Property {
   fleetAlerts  FleetAlert[]         @relation("PropertyFleetAlerts")
   enquiries    Enquiry[]            @relation("PropertyEnquiries")
   dishes       Dish[]               @relation("PropertyDishes")
+  alaCarteItems AlaCarteItem[]       @relation("PropertyAlaCarte")
   dailyMenu    DailyMenuItem[]      @relation("PropertyDailyMenu")
 
   createdAt DateTime  @default(now())
@@ -1222,6 +1223,27 @@ enum MealPeriod {
   LUNCH
   DINNER
   ALL_DAY
+}
+
+/// The standing a la carte menu: fixed prices, grouped by category.
+model AlaCarteItem {
+  id          String    @id @default(cuid())
+  propertyId  String
+  property    Property  @relation("PropertyAlaCarte", fields: [propertyId], references: [id], onDelete: Restrict)
+  category    String
+  name        String
+  description String?
+  price       Decimal   @db.Decimal(19, 4)
+  vegetarian  Boolean   @default(false)
+  spicy       Boolean   @default(false)
+  /// Off = kept on the list but hidden from the website for now.
+  available   Boolean   @default(true)
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  archivedAt  DateTime?
+
+  @@index([propertyId, archivedAt])
 }
 
 /// A dish the kitchen can make. Set up once; ticked onto a day's menu.

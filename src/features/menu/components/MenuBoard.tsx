@@ -22,7 +22,9 @@ import {
 } from "lucide-react";
 import type { MealPeriod } from "@prisma/client";
 import type { MenuBoardData } from "@/features/menu/actions/menu.actions";
-import { archiveDish, createDish, saveDayMenu, updateDish } from "@/features/menu/actions/menu.actions";
+import { archiveDish, createDish, saveDayMenu, saveMealVisibility, updateDish } from "@/features/menu/actions/menu.actions";
+import { Switch } from "./Switch";
+import type { MealVisibility } from "@/features/menu/validations/menu.schema";
 import type { DishRow } from "@/features/menu/services/menu.service";
 import { MEALS } from "@/features/menu/validations/menu.schema";
 
@@ -153,6 +155,7 @@ export function MenuBoard({ data, loadError }: { data: MenuBoardData | null; loa
   const [adding, setAdding] = useState<Draft | null>(null);
   const [editing, setEditing] = useState<{ id: string; draft: Draft } | null>(null);
   const [confirmArchive, setConfirmArchive] = useState<string | null>(null);
+  const [shown, setShown] = useState<MealVisibility | null>(data?.settings.meals ?? null);
 
   const dirty = useMemo(() => {
     if (picked.size !== initial.size) return true;
@@ -220,6 +223,21 @@ export function MenuBoard({ data, loadError }: { data: MenuBoardData | null; loa
 
   const payload = (d: Draft) => ({ ...d, price: d.price.trim() });
 
+  const meals = shown ?? data.settings.meals;
+  const setMealShown = (meal: MealPeriod, on: boolean) => {
+    const next = { ...meals, [meal]: on };
+    setShown(next);
+    const label = MEALS.find((m) => m.value === meal)?.label ?? meal;
+    run(
+      async () => {
+        const r = await saveMealVisibility(next);
+        if (!r.success) setShown(meals); // put the switch back
+        return r;
+      },
+      on ? `${label} is shown on the website again.` : `${label} is hidden on the website.`,
+    );
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
@@ -229,7 +247,8 @@ export function MenuBoard({ data, loadError }: { data: MenuBoardData | null; loa
           </h1>
           <p className="text-sm text-stone-500 mt-1 max-w-2xl">
             Tick what the kitchen is cooking and save. It appears on the Food page of the website straight away, for that
-            day only. Mark a dish sold out to keep it listed but greyed out.
+            day only. Mark a dish sold out to keep it listed but greyed out. Switch a meal off to hide it from the website
+            altogether (switch them all off and the Today&apos;s Menu section disappears).
           </p>
         </div>
         <a href="/dining#todays-menu" target="_blank" rel="noreferrer" className={small}>
@@ -294,19 +313,36 @@ export function MenuBoard({ data, loadError }: { data: MenuBoardData | null; loa
         {MEALS.map((meal) => {
           const list = dishes.filter((d) => d.meal === meal.value);
           const on = list.filter((d) => picked.has(d.id)).length;
+          const visible = meals[meal.value];
           return (
             <section key={meal.value} className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-4 space-y-3">
-              <header className="flex items-center justify-between">
+              <header className="flex items-center justify-between gap-3">
                 <div>
                   <h2 className="font-serif text-lg text-stone-900 dark:text-stone-50">{meal.label}</h2>
                   <p className="text-[11px] uppercase tracking-wider text-stone-500">{meal.hint}</p>
                 </div>
-                <span className="text-xs font-mono px-2 py-1 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300">
-                  {on} on the menu
-                </span>
+                <div className="flex items-center gap-3">
+                  <span className="text-xs font-mono px-2 py-1 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300">
+                    {on} on the menu
+                  </span>
+                  <label className="flex items-center gap-2 text-xs text-stone-600 dark:text-stone-300">
+                    <Switch
+                      checked={visible}
+                      disabled={isPending}
+                      onChange={(v) => setMealShown(meal.value, v)}
+                      label={`Show ${meal.label} on the website`}
+                    />
+                    {visible ? "On website" : "Hidden"}
+                  </label>
+                </div>
               </header>
+              {!visible && (
+                <p className="text-xs rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 px-3 py-2">
+                  Hidden on the website. You can still tick dishes; they show again when you switch {meal.label.toLowerCase()} back on.
+                </p>
+              )}
 
-              <ul className="divide-y divide-stone-100 dark:divide-stone-800">
+              <ul className={`divide-y divide-stone-100 dark:divide-stone-800 ${visible ? "" : "opacity-60"}`}>
                 {list.length === 0 && <li className="py-3 text-sm text-stone-500">No dishes yet. Add the first one below.</li>}
                 {list.map((dish) => {
                   const checked = picked.has(dish.id);

@@ -51,3 +51,46 @@ export const SetMenuSchema = z.object({
     .max(200),
 });
 export type SetMenuValues = z.infer<typeof SetMenuSchema>;
+
+/* ---------------------------------------------------- meal visibility */
+
+/** Which meals of Today's Menu show on the website. Missing = shown. */
+export const MealVisibilitySchema = z.object({
+  BREAKFAST: z.boolean(),
+  LUNCH: z.boolean(),
+  DINNER: z.boolean(),
+  ALL_DAY: z.boolean(),
+});
+export type MealVisibility = z.infer<typeof MealVisibilitySchema>;
+export const ALL_MEALS_ON: MealVisibility = { BREAKFAST: true, LUNCH: true, DINNER: true, ALL_DAY: true };
+
+/* ---------------------------------------------------------- a la carte */
+
+/** Suggested sections, in the order a menu reads. Staff can type their own. */
+export const ALA_CARTE_CATEGORIES = [
+  "Starters & Soups",
+  "Salads",
+  "Rice & Curry",
+  "Fried Rice & Noodles",
+  "Kottu",
+  "Mains & Grills",
+  "Sandwiches & Snacks",
+  "Desserts",
+  "Hot Drinks",
+  "Fresh Juices",
+  "Soft Drinks",
+];
+
+export const AlaCarteItemSchema = z.object({
+  category: z.string().trim().min(2, "Pick or type a section, e.g. Rice & Curry.").max(40, "Keep the section name under 40 characters."),
+  name: z.string().trim().min(2, "Give the item a name.").max(80, "Keep the name under 80 characters."),
+  description: optionalText(200),
+  price: z.coerce
+    .number({ message: "Enter a price." })
+    .min(0, "Price cannot be negative.")
+    .max(1_000_000, "That price looks wrong."),
+  vegetarian: z.boolean().default(false),
+  spicy: z.boolean().default(false),
+  available: z.boolean().default(true),
+});
+export type AlaCarteItemValues = z.infer<typeof AlaCarteItemSchema>;

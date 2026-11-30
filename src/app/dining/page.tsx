@@ -9,6 +9,8 @@ import { Utensils, Coffee, Clock } from "lucide-react";
 import { getSiteContent } from "@/features/site/services/site.service";
 import { getTodaysMenu } from "@/features/menu/services/menu.service";
 import { TodaysMenu } from "@/features/menu/components/TodaysMenu";
+import { getPublicAlaCarte } from "@/features/menu/services/alacarte.service";
+import { AlaCarteMenu } from "@/features/menu/components/AlaCarteMenu";
 import { getMediaContent } from "@/features/media/services/media.service";
 import { FoodGallery } from "@/features/media/components/FoodGallery";
 
@@ -29,7 +31,12 @@ export const metadata: Metadata = {
 };
 
 export default async function DiningPage() {
-  const [{ contact }, menu, media] = await Promise.all([getSiteContent(), getTodaysMenu(), getMediaContent()]);
+  const [{ contact }, menu, media, alaCarte] = await Promise.all([
+    getSiteContent(),
+    getTodaysMenu(),
+    getMediaContent(),
+    getPublicAlaCarte(),
+  ]);
   // Chosen in Admin > Photos; an empty list hides the photo wall.
   const kitchenPhotos = media.foodPhotos;
 
@@ -110,8 +117,7 @@ export default async function DiningPage() {
             <span className="text-xs font-mono uppercase tracking-widest text-emerald-400 block">From Our Kitchen</span>
             <h2 className="text-3xl sm:text-4xl font-serif text-white">What Guests Sit Down To</h2>
             <p className="text-stone-400 text-sm max-w-xl mx-auto">
-              Photographed at the house, not styled for a brochure. What is cooking changes day to day; see
-              today&apos;s menu below.
+              Photographed at the house, not styled for a brochure. See the menu below for what you can order.
             </p>
           </div>
           <FoodGallery photos={kitchenPhotos} />
@@ -119,7 +125,9 @@ export default async function DiningPage() {
       </section>
       )}
 
-      <TodaysMenu menu={menu} whatsapp={contact.phone} />
+      {/* All meals switched off in Admin > Menus = no Today's Menu section. */}
+      {!menu?.hidden && <TodaysMenu menu={menu} whatsapp={contact.phone} />}
+      {alaCarte && <AlaCarteMenu menu={alaCarte} />}
 
       {/* Early starts */}
       <section className="py-20 px-6 sm:px-12 lg:px-24">

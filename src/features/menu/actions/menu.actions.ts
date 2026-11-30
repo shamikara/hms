@@ -4,7 +4,8 @@ import { z } from "zod";
 import { revalidatePath, updateTag } from "next/cache";
 import { NO_PROPERTY, requireAdminPermission, resolveDefaultPropertyId } from "@/features/admin/lib/requireAdminSession";
 import { MENU_TAG, MenuService, colomboToday, shiftDay, type DishRow, type MenuDay } from "../services/menu.service";
-import { DaySchema, DishSchema, SetMenuSchema } from "../validations/menu.schema";
+import { AlaCarteItemSchema, DaySchema, DishSchema, MealVisibilitySchema, SetMenuSchema } from "../validations/menu.schema";
+import { AlaCarteService, type AlaCarteRow, type MenuSettings } from "../services/alacarte.service";
 import { MediaService } from "@/features/media/services/media.service";
 
 type Result<T = undefined> = { success: boolean; data?: T; error?: string };
@@ -23,6 +24,8 @@ export interface MenuBoardData {
   previous: MenuDay;
   today: string;
   currency: string;
+  settings: MenuSettings;
+  alaCarte: AlaCarteRow[];
 }
 
 export async function loadMenuBoard(day?: string): Promise<Result<MenuBoardData>> {
@@ -34,13 +37,15 @@ export async function loadMenuBoard(day?: string): Promise<Result<MenuBoardData>
   try {
     const propertyId = await resolveDefaultPropertyId();
     if (!propertyId) return { success: false, error: NO_PROPERTY };
-    const [dishes, current, previous, currency] = await Promise.all([
+    const [dishes, current, previous, currency, settings, alaCarte] = await Promise.all([
       MenuService.listDishes(propertyId),
       MenuService.getDay(propertyId, date),
       MenuService.getDay(propertyId, shiftDay(date, -1)),
       MenuService.currency(propertyId),
+      AlaCarteService.settings(propertyId),
+      AlaCarteService.list(propertyId),
     ]);
-    return { success: true, data: { dishes, day: current, previous, today, currency } };
+    return { success: true, data: { dishes, day: current, previous, today, currency, settings, alaCarte } };
   } catch (error) {
     console.error("loadMenuBoard failed:", error instanceof Error ? error.message : error);
     return { success: false, error: "The menu could not be loaded. Please try again." };
@@ -119,6 +124,123 @@ export async function archiveDish(id: string): Promise<Result> {
     return { success: true };
   } catch (error) {
     console.error("archiveDish failed:", error instanceof Error ? error.message : error);
+    return { success: false, error: "That did not work. Please try again." };
+  }
+}
+
+/* ------------------------------------------------ visibility switches */
+
+async function guarded() {
+  const guard = await requireAdminPermission("menu:manage");
+  if (!guard.ok) return { ok: false as const, failure: guard.failure };
+  const propertyId = await resolveDefaultPropertyId();
+  if (!propertyId) return { ok: false as const, failure: { success: false, error: NO_PROPERTY } };
+  return { ok: true as const, propertyId };
+}
+
+const IdSchema = z.string().min(1).max(64);
+
+/** Turn breakfast / lunch / dinner / drinks on or off on the website. */
+export async function saveMealVisibility(input: unknown): Promise<Result> {
+  const ctx = await guarded();
+  if (!ctx.ok) return ctx.failure;
+  const parsed = MealVisibilitySchema.safeParse(input);
+  if (!parsed.success) return { success: false, error: "Those switches could not be read." };
+  try {
+    await AlaCarteService.saveMeals(ctx.propertyId, parsed.data);
+    refreshMenu();
+    return { success: true };
+  } catch (error) {
+    console.error("saveMealVisibility failed:", error instanceof Error ? error.message : error);
+    return { success: false, error: "That did not save. Please try again." };
+  }
+}
+
+export async function saveAlaCarteShown(shown: unknown): Promise<Result> {
+  const ctx = await guarded();
+  if (!ctx.ok) return ctx.failure;
+  if (typeof shown !== "boolean") return { success: false, error: "That switch could not be read." };
+  try {
+    await AlaCarteService.saveAlaCarteShown(ctx.propertyId, shown);
+    refreshMenu();
+    return { success: true };
+  } catch (error) {
+    console.error("saveAlaCarteShown failed:", error instanceof Error ? error.message : error);
+    return { success: false, error: "That did not save. Please try again." };
+  }
+}
+
+/* ---------------------------------------------------------- a la carte */
+
+export async function createAlaCarteItem(input: unknown): Promise<Result<AlaCarteRow>> {
+  const ctx = await guarded();
+  if (!ctx.ok) return ctx.failure;
+  const parsed = AlaCarteItemSchema.safeParse(input);
+  if (!parsed.success) return { success: false, error: firstIssue(parsed.error) };
+  try {
+    const row = await AlaCarteService.create(ctx.propertyId, parsed.data);
+    refreshMenu();
+    return { success: true, data: row };
+  } catch (error) {
+    console.error("createAlaCarteItem failed:", error instanceof Error ? error.message : error);
+    return { success: false, error: "The item did not save. Please try again." };
+  }
+}
+
+export async function updateAlaCarteItem(id: string, input: unknown): Promise<Result> {
+  const ctx = await guarded();
+  if (!ctx.ok) return ctx.failure;
+  if (!IdSchema.safeParse(id).success) return { success: false, error: "That item was not found." };
+  const parsed = AlaCarteItemSchema.safeParse(input);
+  if (!parsed.success) return { success: false, error: firstIssue(parsed.error) };
+  try {
+    if (!(await AlaCarteService.update(ctx.propertyId, id, parsed.data))) return { success: false, error: "That item was not found." };
+    refreshMenu();
+    return { success: true };
+  } catch (error) {
+    console.error("updateAlaCarteItem failed:", error instanceof Error ? error.message : error);
+    return { success: false, error: "The item did not save. Please try again." };
+  }
+}
+
+export async function setAlaCarteAvailable(id: string, available: unknown): Promise<Result> {
+  const ctx = await guarded();
+  if (!ctx.ok) return ctx.failure;
+  if (!IdSchema.safeParse(id).success || typeof available !== "boolean") return { success: false, error: "That item was not found." };
+  try {
+    if (!(await AlaCarteService.setAvailable(ctx.propertyId, id, available))) return { success: false, error: "That item was not found." };
+    refreshMenu();
+    return { success: true };
+  } catch (error) {
+    console.error("setAlaCarteAvailable failed:", error instanceof Error ? error.message : error);
+    return { success: false, error: "That did not save. Please try again." };
+  }
+}
+
+export async function moveAlaCarteItem(id: string, dir: unknown): Promise<Result> {
+  const ctx = await guarded();
+  if (!ctx.ok) return ctx.failure;
+  if (!IdSchema.safeParse(id).success || (dir !== -1 && dir !== 1)) return { success: false, error: "That item was not found." };
+  try {
+    if (!(await AlaCarteService.move(ctx.propertyId, id, dir))) return { success: false, error: "That item was not found." };
+    refreshMenu();
+    return { success: true };
+  } catch (error) {
+    console.error("moveAlaCarteItem failed:", error instanceof Error ? error.message : error);
+    return { success: false, error: "That did not work. Please try again." };
+  }
+}
+
+export async function archiveAlaCarteItem(id: string): Promise<Result> {
+  const ctx = await guarded();
+  if (!ctx.ok) return ctx.failure;
+  if (!IdSchema.safeParse(id).success) return { success: false, error: "That item was not found." };
+  try {
+    if (!(await AlaCarteService.archive(ctx.propertyId, id))) return { success: false, error: "That item was not found." };
+    refreshMenu();
+    return { success: true };
+  } catch (error) {
+    console.error("archiveAlaCarteItem failed:", error instanceof Error ? error.message : error);
     return { success: false, error: "That did not work. Please try again." };
   }
 }
