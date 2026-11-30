@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Eye, EyeOff } from "lucide-react";
 import { loginAction } from "../actions/auth.actions";
 import { resendVerificationAction } from "../actions/account.actions";
 import { Notice, authButton, authInput, authLabel } from "./auth-ui";
@@ -11,6 +12,7 @@ export function LoginForm({ next }: { next?: string }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [needsConfirmation, setNeedsConfirmation] = useState(false);
   const [resent, setResent] = useState(false);
@@ -56,7 +58,19 @@ export function LoginForm({ next }: { next?: string }) {
           <label htmlFor="login-password" className={authLabel}>Password</label>
           <Link href="/forgot-password" className="text-xs font-medium text-emerald-700 hover:text-emerald-600">Forgot password?</Link>
         </div>
-        <input id="login-password" type="password" autoComplete="current-password" required disabled={busy} value={password} onChange={(e) => setPassword(e.target.value)} className={authInput} />
+        <div className="relative">
+          <input id="login-password" type={showPassword ? "text" : "password"} autoComplete="current-password" required disabled={busy} value={password} onChange={(e) => setPassword(e.target.value)} className={`${authInput} pr-12`} />
+          <button
+            type="button"
+            onClick={() => setShowPassword((v) => !v)}
+            disabled={busy}
+            aria-label={showPassword ? "Hide password" : "Show password"}
+            aria-pressed={showPassword}
+            className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-xl text-stone-400 transition-colors hover:text-stone-700 focus-visible:text-emerald-700 focus-visible:outline-none disabled:opacity-60"
+          >
+            {showPassword ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
+          </button>
+        </div>
       </div>
 
       <button type="submit" disabled={busy || !email || !password} className={authButton}>
