@@ -13,7 +13,7 @@ export async function readMealVisibility(propertyId: string): Promise<MealVisibi
   const parsed = MealVisibilitySchema.partial().safeParse(s.get(MEALS_KEY));
   return { ...ALL_MEALS_ON, ...(parsed.success ? parsed.data : {}) };
 }
-const MEAL_ORDER: MealPeriod[] = ["BREAKFAST", "LUNCH", "DINNER", "ALL_DAY"];
+const MEAL_ORDER: MealPeriod[] = ["BREAKFAST", "LUNCH", "DINNER", "DESSERT", "ALL_DAY"];
 
 export interface DishRow {
   id: string;

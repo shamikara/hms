@@ -1222,6 +1222,7 @@ enum MealPeriod {
   BREAKFAST
   LUNCH
   DINNER
+  DESSERT
   ALL_DAY
 }
 

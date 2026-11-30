@@ -2,7 +2,7 @@
 // and optionally applies the hand-run migrations that are missing.
 //
 //   node scripts/db-check.mjs            read-only report
-//   node scripts/db-check.mjs --apply    also run missing migrations 03-19
+//   node scripts/db-check.mjs --apply    also run missing migrations 03-20
 //
 // Uses the `pg` package and `.env` already in the repo; no psql or Supabase
 // dashboard needed. Never prints the password.
@@ -48,6 +48,7 @@ const MIGRATIONS = [
   { file: "17_channel_sync.sql", checks: [["table", "CalendarConnection"], ["table", "ExternalBlock"]] },
   { file: "18_safari_request_and_reviews.sql", checks: [["column", "Reservation", "safariRequest"], ["column", "Reservation", "reviewRequestSentAt"]] },
   { file: "19_a_la_carte.sql", checks: [["table", "AlaCarteItem"]] },
+  { file: "20_dessert_meal.sql", checks: [["enum", "MealPeriod", "DESSERT"]] },
 ];
 
 // Same connection settings as src/core/db/prisma.ts, so if the site connects
@@ -58,6 +59,11 @@ async function has([kind, a, b]) {
   if (kind === "column") {
     const r = await client.query(
       `SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name=$1 AND column_name=$2`, [a, b]);
+    return r.rowCount > 0;
+  }
+  if (kind === "enum") {
+    const r = await client.query(
+      `SELECT 1 FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid WHERE t.typname=$1 AND e.enumlabel=$2`, [a, b]);
     return r.rowCount > 0;
   }
   if (kind === "table") {

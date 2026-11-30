@@ -5,6 +5,7 @@ export const MEALS: { value: MealPeriod; label: string; hint: string }[] = [
   { value: "BREAKFAST", label: "Breakfast", hint: "7:30am – 10:00am" },
   { value: "LUNCH", label: "Lunch", hint: "Cooked to order" },
   { value: "DINNER", label: "Dinner", hint: "Cooked to order" },
+  { value: "DESSERT", label: "Dessert", hint: "After lunch or dinner" },
   { value: "ALL_DAY", label: "Drinks & all day", hint: "Any time" },
 ];
 
@@ -59,10 +60,11 @@ export const MealVisibilitySchema = z.object({
   BREAKFAST: z.boolean(),
   LUNCH: z.boolean(),
   DINNER: z.boolean(),
+  DESSERT: z.boolean(),
   ALL_DAY: z.boolean(),
 });
 export type MealVisibility = z.infer<typeof MealVisibilitySchema>;
-export const ALL_MEALS_ON: MealVisibility = { BREAKFAST: true, LUNCH: true, DINNER: true, ALL_DAY: true };
+export const ALL_MEALS_ON: MealVisibility = { BREAKFAST: true, LUNCH: true, DINNER: true, DESSERT: true, ALL_DAY: true };
 
 /* ---------------------------------------------------------- a la carte */
 
