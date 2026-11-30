@@ -3,7 +3,7 @@
 import prisma from "@/core/db/prisma";
 import { safariLabel } from "@/features/bookings/lib/safari";
 import { requireAdminPermission, resolveDefaultPropertyId, NO_PROPERTY } from "@/features/admin/lib/requireAdminSession";
-import { Reservation, ReservationStatus } from "@prisma/client";
+import { Prisma, Reservation, ReservationStatus } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { notifyBookingStatus } from "@/features/notifications/services/booking-status-notifications";
@@ -73,102 +73,176 @@ function toIsoDate(value: Date): string {
   return value.toISOString().slice(0, 10);
 }
 
-export async function getDeskReservations(propertyId?: string): Promise<{ success: boolean; data?: DeskReservation[]; error?: string }> {
+/** Everything one desk row needs, in one query shape. */
+const deskInclude = {
+  guest: true,
+  requestedDriver: { select: { employee: { select: { firstName: true, lastName: true } } } },
+  onlinePayments: {
+    where: { status: { in: ["SUCCEEDED", "PENDING"] } },
+    select: { status: true, amountCents: true, refundedCents: true },
+  },
+  stays: {
+    orderBy: { createdAt: "asc" },
+    include: { roomAssignments: { include: { room: { include: { roomType: true } } } } },
+  },
+} satisfies Prisma.ReservationInclude;
+
+type DeskRow = Prisma.ReservationGetPayload<{ include: typeof deskInclude }>;
+
+function toDesk(reservation: DeskRow, currencyCode: string): DeskReservation {
+  const stay = reservation.stays[0];
+  const assignments = stay?.roomAssignments ?? [];
+
+  // Same rules as STATUS_WHERE below, so a row always sits under its tab.
+  let status: DeskStatus;
+  if (reservation.status === "CANCELLED") status = "CANCELLED";
+  else if (reservation.status === "NO_SHOW") status = "NO_SHOW";
+  else if (reservation.stays.some((s) => s.status === "CHECKED_OUT")) status = "CHECKED_OUT";
+  else if (reservation.stays.some((s) => s.status === "CHECKED_IN")) status = "CHECKED_IN";
+  else if (reservation.status === "CONFIRMED") status = "CONFIRMED";
+  else status = "PENDING";
+
+  const nights = Math.max(
+    1,
+    Math.round((reservation.checkOutDate.getTime() - reservation.checkInDate.getTime()) / MS_PER_NIGHT),
+  );
+  const rates = assignments.map((a) => a.room.roomType.basePrice);
+  const estimatedTotal =
+    rates.length > 0 && rates.every((rate) => rate !== null)
+      ? rates.reduce((sum, rate) => sum + Number(rate), 0) * nights
+      : null;
+
+  return {
+    id: reservation.id,
+    reference: toBookingReference(reservation.id),
+    guestName: `${reservation.guest.firstName} ${reservation.guest.lastName}`.trim(),
+    email: reservation.guest.email,
+    phone: reservation.guest.phone,
+    roomTypeNames: [...new Set(assignments.map((a) => a.room.roomType.name))],
+    roomNumbers: assignments.map((a) => a.room.roomNumber),
+    checkInDate: toIsoDate(reservation.checkInDate),
+    checkOutDate: toIsoDate(reservation.checkOutDate),
+    nights,
+    status,
+    estimatedTotal,
+    currencyCode,
+    paidOnline:
+      reservation.onlinePayments
+        .filter((p) => p.status === "SUCCEEDED")
+        .reduce((sum, p) => sum + p.amountCents - p.refundedCents, 0) / 100,
+    awaitingPayment: reservation.status === "DRAFT" && reservation.onlinePayments.some((p) => p.status === "PENDING"),
+    safari: safariLabel(reservation.safariRequest)
+      ? `${safariLabel(reservation.safariRequest)} · ${
+          reservation.requestedDriver
+            ? `${reservation.requestedDriver.employee.firstName} ${reservation.requestedDriver.employee.lastName}`.trim()
+            : "any driver"
+        }`
+      : null,
+  };
+}
+
+const LIVE: ReservationStatus[] = ["CANCELLED", "NO_SHOW"];
+const NOT_ARRIVED = { none: { status: { in: ["CHECKED_IN", "CHECKED_OUT"] } } } satisfies Prisma.StayListRelationFilter;
+
+/** Each desk tab as a database filter (mirrors toDesk). */
+const STATUS_WHERE: Record<DeskStatus, Prisma.ReservationWhereInput> = {
+  CANCELLED: { status: "CANCELLED" },
+  NO_SHOW: { status: "NO_SHOW" },
+  CHECKED_OUT: { status: { notIn: LIVE }, stays: { some: { status: "CHECKED_OUT" } } },
+  CHECKED_IN: {
+    status: { notIn: LIVE },
+    AND: [{ stays: { some: { status: "CHECKED_IN" } } }, { stays: { none: { status: "CHECKED_OUT" } } }],
+  },
+  CONFIRMED: { status: "CONFIRMED", stays: NOT_ARRIVED },
+  PENDING: { status: "DRAFT", stays: NOT_ARRIVED },
+};
+
+/**
+ * Newest arrivals first for "All" and the finished tabs; soonest first for
+ * the tabs the desk works through (requests, confirmed, in house).
+ */
+const SOONEST_FIRST = new Set<DeskStatus>(["PENDING", "CONFIRMED", "CHECKED_IN"]);
+
+const DESK_PAGE_SIZE = 25;
+export type DeskFilter = "ALL" | DeskStatus;
+
+export interface DeskPage {
+  rows: DeskReservation[];
+  total: number;
+  page: number;
+  pageSize: number;
+  /** How many match the search under each tab. */
+  counts: Record<DeskFilter, number>;
+}
+
+function searchWhere(q: string): Prisma.ReservationWhereInput {
+  const needle = q.trim().slice(0, 80);
+  if (!needle) return {};
+  const ci = { contains: needle, mode: "insensitive" as const };
+  const words = needle.split(/\s+/).filter(Boolean);
+  return {
+    OR: [
+      { guest: { email: ci } },
+      { guest: { phone: { contains: needle.replace(/[^\d+]/g, "") || needle } } },
+      // "Emma Stone" matches first + last name; one word matches either.
+      { guest: { AND: words.map((w) => ({ OR: [{ firstName: { contains: w, mode: "insensitive" as const } }, { lastName: { contains: w, mode: "insensitive" as const } }] })) } },
+      // References are the last 8 characters of the id, shown in capitals.
+      ...(/^[a-z0-9]{3,8}$/i.test(needle) ? [{ id: { endsWith: needle.toLowerCase() } }, { id: { contains: needle.toLowerCase() } }] : []),
+    ],
+  };
+}
+
+/** One page of the bookings desk, filtered and searched in the database. */
+export async function getDeskReservationPage(input: {
+  page?: number;
+  status?: string;
+  q?: string;
+}): Promise<{ success: boolean; data?: DeskPage; error?: string }> {
   const guard = await requireAdminPermission("reservations:view");
   if (!guard.ok) return guard.failure;
 
   try {
-    const propId = propertyId ?? (await resolveDefaultPropertyId());
+    const propId = await resolveDefaultPropertyId();
     if (!propId) return { success: false, error: NO_PROPERTY };
 
-    const [property, reservations] = await Promise.all([
-      prisma.property.findUnique({
-        where: { id: propId },
-        select: { baseCurrency: true },
-      }),
-      prisma.reservation.findMany({
-        where: { propertyId: propId },
-        include: {
-          guest: true,
-          requestedDriver: { select: { employee: { select: { firstName: true, lastName: true } } } },
-          onlinePayments: {
-            where: { status: { in: ["SUCCEEDED", "PENDING"] } },
-            select: { status: true, amountCents: true, refundedCents: true },
-          },
-          stays: {
-            orderBy: { createdAt: "asc" },
-            include: {
-              roomAssignments: {
-                include: { room: { include: { roomType: true } } },
-              },
-            },
-          },
-        },
-        orderBy: { checkInDate: "asc" },
-      }),
+    const filter: DeskFilter = input.status && input.status in STATUS_WHERE ? (input.status as DeskStatus) : "ALL";
+    const base: Prisma.ReservationWhereInput = { propertyId: propId, ...searchWhere(input.q ?? "") };
+    const where = filter === "ALL" ? base : { AND: [base, STATUS_WHERE[filter]] };
+
+    const tabs = ["ALL", ...Object.keys(STATUS_WHERE)] as DeskFilter[];
+    const [property, total, ...tabCounts] = await Promise.all([
+      prisma.property.findUnique({ where: { id: propId }, select: { baseCurrency: true } }),
+      prisma.reservation.count({ where }),
+      ...tabs.map((t) => prisma.reservation.count({ where: t === "ALL" ? base : { AND: [base, STATUS_WHERE[t as DeskStatus]] } })),
     ]);
 
-    const currencyCode = property?.baseCurrency ?? "USD";
+    const pages = Math.max(1, Math.ceil(total / DESK_PAGE_SIZE));
+    const page = Math.min(pages, Math.max(1, Math.floor(Number(input.page) || 1)));
+    const asc = filter !== "ALL" && SOONEST_FIRST.has(filter);
 
-    const data: DeskReservation[] = reservations.map((reservation) => {
-      const stay = reservation.stays[0];
-      const assignments = stay?.roomAssignments ?? [];
-
-      let status: DeskStatus;
-      if (reservation.status === "CANCELLED") status = "CANCELLED";
-      else if (reservation.status === "NO_SHOW") status = "NO_SHOW";
-      else if (stay?.status === "CHECKED_OUT") status = "CHECKED_OUT";
-      else if (stay?.status === "CHECKED_IN") status = "CHECKED_IN";
-      else if (reservation.status === "CONFIRMED") status = "CONFIRMED";
-      else status = "PENDING";
-
-      const nights = Math.max(
-        1,
-        Math.round(
-          (reservation.checkOutDate.getTime() - reservation.checkInDate.getTime()) / MS_PER_NIGHT,
-        ),
-      );
-
-      const rates = assignments.map((a) => a.room.roomType.basePrice);
-      const estimatedTotal =
-        rates.length > 0 && rates.every((rate) => rate !== null)
-          ? rates.reduce((sum, rate) => sum + Number(rate), 0) * nights
-          : null;
-
-      return {
-        id: reservation.id,
-        reference: toBookingReference(reservation.id),
-        guestName: `${reservation.guest.firstName} ${reservation.guest.lastName}`.trim(),
-        email: reservation.guest.email,
-        phone: reservation.guest.phone,
-        roomTypeNames: [...new Set(assignments.map((a) => a.room.roomType.name))],
-        roomNumbers: assignments.map((a) => a.room.roomNumber),
-        checkInDate: toIsoDate(reservation.checkInDate),
-        checkOutDate: toIsoDate(reservation.checkOutDate),
-        nights,
-        status,
-        estimatedTotal,
-        currencyCode,
-        paidOnline:
-          reservation.onlinePayments
-            .filter((p) => p.status === "SUCCEEDED")
-            .reduce((sum, p) => sum + p.amountCents - p.refundedCents, 0) / 100,
-        awaitingPayment: reservation.status === "DRAFT" && reservation.onlinePayments.some((p) => p.status === "PENDING"),
-        safari: safariLabel(reservation.safariRequest)
-          ? `${safariLabel(reservation.safariRequest)} · ${
-              reservation.requestedDriver
-                ? `${reservation.requestedDriver.employee.firstName} ${reservation.requestedDriver.employee.lastName}`.trim()
-                : "any driver"
-            }`
-          : null,
-      };
+    const rows = await prisma.reservation.findMany({
+      where,
+      include: deskInclude,
+      orderBy: [{ checkInDate: asc ? "asc" : "desc" }, { createdAt: "desc" }],
+      skip: (page - 1) * DESK_PAGE_SIZE,
+      take: DESK_PAGE_SIZE,
     });
 
-    return { success: true, data };
+    const currencyCode = property?.baseCurrency ?? "USD";
+    return {
+      success: true,
+      data: {
+        rows: rows.map((r) => toDesk(r, currencyCode)),
+        total,
+        page,
+        pageSize: DESK_PAGE_SIZE,
+        counts: Object.fromEntries(tabs.map((t, i) => [t, tabCounts[i] as number])) as Record<DeskFilter, number>,
+      },
+    };
   } catch (error: any) {
     // Prisma messages name tables and columns; say nothing useful to a caller
     // who should not have reached this far anyway.
-    console.error("getDeskReservations failed:", error?.message);
+    console.error("getDeskReservationPage failed:", error?.message);
     return { success: false, error: "Could not load reservations." };
   }
 }
@@ -505,13 +579,17 @@ export async function getDeskReservation(
     const propId = await resolveDefaultPropertyId();
     if (!propId) return { success: false, error: NO_PROPERTY };
 
-    const all = await getDeskReservations(propId);
-    if (!all.success || !all.data) return { success: false, error: all.error };
+    if (!z.string().min(1).max(64).safeParse(reservationId).success) {
+      return { success: false, error: "That reservation could not be found." };
+    }
+    // Scoped to this property, so an id from elsewhere finds nothing.
+    const [property, row] = await Promise.all([
+      prisma.property.findUnique({ where: { id: propId }, select: { baseCurrency: true } }),
+      prisma.reservation.findFirst({ where: { id: reservationId, propertyId: propId }, include: deskInclude }),
+    ]);
+    if (!row) return { success: false, error: "That reservation could not be found." };
 
-    const match = all.data.find((r) => r.id === reservationId);
-    if (!match) return { success: false, error: "That reservation could not be found." };
-
-    return { success: true, data: match };
+    return { success: true, data: toDesk(row, property?.baseCurrency ?? "USD") };
   } catch (error: any) {
     console.error("getDeskReservation failed:", error?.message);
     return { success: false, error: "Could not load the reservation." };

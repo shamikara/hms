@@ -2,8 +2,9 @@
 
 import { showToast } from "@/components/ui/toast";
 import { confirmAction } from "@/components/ui/confirm-dialog";
-import { useEffect, useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState, useTransition } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Pagination } from "@/components/ui/Pagination";
 import Link from "next/link";
 import {
   UserCheck,
@@ -18,7 +19,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { format } from "date-fns";
-import type { DeskReservation, DeskStatus } from "@/features/admin/actions/reservations.actions";
+import type { DeskPage, DeskStatus } from "@/features/admin/actions/reservations.actions";
 import {
   cancelReservation,
   deleteReservation,
@@ -45,12 +46,17 @@ function isoToday(offsetDays = 0) {
 }
 
 export function BookingsBoard({
-  reservations,
+  data,
+  query,
+  status,
   propertyId,
   loadError,
   canDelete = false,
 }: {
-  reservations: DeskReservation[];
+  /** One page, already filtered and searched on the server. */
+  data: DeskPage | null;
+  query: string;
+  status: string;
   /** Managers only: permanently remove test or mistaken bookings. */
   canDelete?: boolean;
   /** Null when the install has no property yet; the walk-in form needs one. */
@@ -58,10 +64,33 @@ export function BookingsBoard({
   loadError?: string;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
   const [isPending, startTransition] = useTransition();
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"ALL" | DeskStatus>("ALL");
+  const [searchQuery, setSearchQuery] = useState(query);
+  const statusFilter = (FILTERS.some((f) => f.value === status) ? status : "ALL") as "ALL" | DeskStatus;
+  const reservations = data?.rows ?? [];
+
+  /** Change filters in the address bar; any change goes back to page 1. */
+  const setParams = (changes: Record<string, string | null>) => {
+    const next = new URLSearchParams(params.toString());
+    for (const [k, v] of Object.entries(changes)) {
+      if (v === null || v === "" || (k === "status" && v === "ALL")) next.delete(k);
+      else next.set(k, v);
+    }
+    next.delete("page");
+    const qs = next.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
+
+  // Search as you type, after a short pause.
+  useEffect(() => {
+    if (searchQuery.trim() === query.trim()) return;
+    const t = window.setTimeout(() => setParams({ q: searchQuery.trim() || null }), 350);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchQuery]);
   const [actionError, setActionError] = useState<string | null>(null);
   const [isWalkInOpen, setIsWalkInOpen] = useState(false);
   /** The row whose delete is waiting for a second click, if any. */
@@ -87,18 +116,7 @@ export function BookingsBoard({
     });
   };
 
-  const filtered = useMemo(() => {
-    const needle = searchQuery.trim().toLowerCase();
-    return reservations.filter((r) => {
-      const matchesSearch =
-        needle === "" ||
-        r.guestName.toLowerCase().includes(needle) ||
-        r.email.toLowerCase().includes(needle) ||
-        r.reference.toLowerCase().includes(needle);
-      const matchesFilter = statusFilter === "ALL" || r.status === statusFilter;
-      return matchesSearch && matchesFilter;
-    });
-  }, [reservations, searchQuery, statusFilter]);
+  const filtered = reservations;
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700 ease-out">
@@ -137,7 +155,7 @@ export function BookingsBoard({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by guest name, email, or reference..."
+            placeholder="Search by guest name, email, phone or reference..."
             className="w-full pl-10 pr-4 py-2 border border-stone-200 dark:border-stone-800 rounded-xl bg-stone-50/50 dark:bg-stone-950/50 text-sm outline-none focus:ring-2 focus:ring-emerald-600/50 text-stone-900 dark:text-stone-100"
           />
         </div>
@@ -146,7 +164,7 @@ export function BookingsBoard({
           {FILTERS.map((filter) => (
             <button
               key={filter.value}
-              onClick={() => setStatusFilter(filter.value)}
+              onClick={() => setParams({ status: filter.value })}
               className={`px-3 py-2 rounded-xl border font-mono text-[11px] uppercase transition-colors ${
                 statusFilter === filter.value
                   ? "bg-emerald-950 text-emerald-400 border-emerald-800 font-semibold"
@@ -154,6 +172,7 @@ export function BookingsBoard({
               }`}
             >
               {filter.label}
+              {data && <span className="ml-1.5 opacity-70">{data.counts[filter.value]}</span>}
             </button>
           ))}
         </div>
@@ -176,9 +195,9 @@ export function BookingsBoard({
               {filtered.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-6 py-12 text-center text-stone-500">
-                    {reservations.length === 0
+                    {data && data.counts.ALL === 0 && !query
                       ? "No reservations yet. Bookings taken on the website appear here."
-                      : "No reservations match this search."}
+                      : "No reservations match this search or filter."}
                   </td>
                 </tr>
               ) : (
@@ -348,6 +367,7 @@ export function BookingsBoard({
             </tbody>
           </table>
         </div>
+        {data && <Pagination page={data.page} pageSize={data.pageSize} total={data.total} noun="bookings" />}
       </div>
 
       {isWalkInOpen && propertyId && (
