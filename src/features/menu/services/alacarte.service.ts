@@ -2,7 +2,7 @@ import { unstable_cache } from "next/cache";
 import prisma from "@/core/db/prisma";
 import { SiteRepository } from "@/features/site/repositories/site.repository";
 import { ALA_CARTE_CATEGORIES, type AlaCarteItemValues, type MealVisibility } from "../validations/menu.schema";
-import { MEALS_KEY, MENU_TAG, readMealVisibility } from "./menu.service";
+import { MEALS_KEY, MENU_TAG, TODAY_KEY, readMealVisibility, readTodayShown } from "./menu.service";
 
 export const ALA_CARTE_KEY = "menu.alaCarte";
 
@@ -19,6 +19,8 @@ export interface AlaCarteRow {
 }
 
 export interface MenuSettings {
+  /** Show the Today's Menu section at all. */
+  today: boolean;
   meals: MealVisibility;
   /** Show the a la carte menu on the Food page. */
   alaCarte: boolean;
@@ -62,13 +64,21 @@ const toRow = (r: {
 
 export const AlaCarteService = {
   async settings(propertyId: string): Promise<MenuSettings> {
-    const [meals, s] = await Promise.all([readMealVisibility(propertyId), SiteRepository.readSettings(propertyId, [ALA_CARTE_KEY])]);
+    const [today, meals, s] = await Promise.all([
+      readTodayShown(propertyId),
+      readMealVisibility(propertyId),
+      SiteRepository.readSettings(propertyId, [ALA_CARTE_KEY]),
+    ]);
     const alaCarte = s.get(ALA_CARTE_KEY);
-    return { meals, alaCarte: typeof alaCarte === "boolean" ? alaCarte : true };
+    return { today, meals, alaCarte: typeof alaCarte === "boolean" ? alaCarte : true };
   },
 
   async saveMeals(propertyId: string, meals: MealVisibility) {
     await SiteRepository.writeSetting(propertyId, MEALS_KEY, meals);
+  },
+
+  async saveTodayShown(propertyId: string, shown: boolean) {
+    await SiteRepository.writeSetting(propertyId, TODAY_KEY, shown);
   },
 
   async saveAlaCarteShown(propertyId: string, shown: boolean) {

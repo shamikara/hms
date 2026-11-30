@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import type { MealPeriod } from "@prisma/client";
 import type { MenuBoardData } from "@/features/menu/actions/menu.actions";
-import { archiveDish, createDish, saveDayMenu, saveMealVisibility, updateDish } from "@/features/menu/actions/menu.actions";
+import { archiveDish, createDish, saveDayMenu, saveMealVisibility, saveTodayShown, updateDish } from "@/features/menu/actions/menu.actions";
 import { Switch } from "./Switch";
 import type { MealVisibility } from "@/features/menu/validations/menu.schema";
 import type { DishRow } from "@/features/menu/services/menu.service";
@@ -156,6 +156,7 @@ export function MenuBoard({ data, loadError }: { data: MenuBoardData | null; loa
   const [editing, setEditing] = useState<{ id: string; draft: Draft } | null>(null);
   const [confirmArchive, setConfirmArchive] = useState<string | null>(null);
   const [shown, setShown] = useState<MealVisibility | null>(data?.settings.meals ?? null);
+  const [todayOn, setTodayOn] = useState<boolean>(data?.settings.today ?? true);
 
   const dirty = useMemo(() => {
     if (picked.size !== initial.size) return true;
@@ -186,7 +187,7 @@ export function MenuBoard({ data, loadError }: { data: MenuBoardData | null; loa
       }))
     )
       return;
-    router.push(d === today ? "/admin/menu" : `/admin/menu?date=${d}`);
+    router.push(d === today ? "/admin/menu?tab=today" : `/admin/menu?tab=today&date=${d}`);
   };
 
   const run = (action: () => Promise<{ success: boolean; error?: string }>, message: string, after?: () => void) => {
@@ -247,14 +248,45 @@ export function MenuBoard({ data, loadError }: { data: MenuBoardData | null; loa
           </h1>
           <p className="text-sm text-stone-500 mt-1 max-w-2xl">
             Tick what the kitchen is cooking and save. It appears on the Food page of the website straight away, for that
-            day only. Mark a dish sold out to keep it listed but greyed out. Switch a meal off to hide it from the website
-            altogether (switch them all off and the Today&apos;s Menu section disappears).
+            day only. Mark a dish sold out to keep it listed but greyed out. Switch a single meal off to hide just that meal,
+            or use the main switch to hide the whole Today&apos;s Menu section.
           </p>
         </div>
-        <a href="/dining#todays-menu" target="_blank" rel="noreferrer" className={small}>
-          <ExternalLink className="w-3.5 h-3.5" /> View Food page
-        </a>
+        <div className="flex items-center gap-3">
+          <label className="flex items-center gap-2 text-sm text-stone-700 dark:text-stone-300">
+            <Switch
+              checked={todayOn}
+              disabled={isPending}
+              label="Show Today's Menu on the website"
+              onChange={(v) => {
+                setTodayOn(v);
+                run(
+                  async () => {
+                    const r = await saveTodayShown(v);
+                    if (!r.success) setTodayOn(!v);
+                    return r;
+                  },
+                  v ? "Today's Menu is on the website." : "Today's Menu is hidden from the website.",
+                );
+              }}
+            />
+            {todayOn ? "On website" : "Hidden from website"}
+          </label>
+          <a href="/dining#todays-menu" target="_blank" rel="noreferrer" className={small}>
+            <ExternalLink className="w-3.5 h-3.5" /> View Food page
+          </a>
+        </div>
       </div>
+
+      {!todayOn && (
+        <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/40 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
+          <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+          <span>
+            Today&apos;s Menu is hidden: the Food page shows no Today&apos;s Menu section at all. You can still plan dishes here;
+            switch it back on to show them.
+          </span>
+        </div>
+      )}
 
       {/* Day picker and actions */}
       <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-stone-200 dark:border-stone-800 bg-white/95 dark:bg-stone-900/95 backdrop-blur p-3">

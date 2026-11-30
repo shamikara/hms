@@ -6,6 +6,14 @@ import { ALL_MEALS_ON, MealVisibilitySchema, type DishValues, type MealVisibilit
 
 export const MENU_TAG = "daily-menu";
 export const MEALS_KEY = "menu.meals";
+/** Master switch for the whole Today's Menu section. Missing = shown. */
+export const TODAY_KEY = "menu.today";
+
+export async function readTodayShown(propertyId: string): Promise<boolean> {
+  const s = await SiteRepository.readSettings(propertyId, [TODAY_KEY]);
+  const v = s.get(TODAY_KEY);
+  return typeof v === "boolean" ? v : true;
+}
 
 /** Which meals show on the website (Admin > Menus switches). Missing = shown. */
 export async function readMealVisibility(propertyId: string): Promise<MealVisibility> {
@@ -193,8 +201,8 @@ export const MenuService = {
       orderBy: { createdAt: "asc" },
     });
     if (!property) return null;
-    const shown = await readMealVisibility(property.id);
-    if (!MEAL_ORDER.some((m) => shown[m])) {
+    const [shown, todayOn] = await Promise.all([readMealVisibility(property.id), readTodayShown(property.id)]);
+    if (!todayOn || !MEAL_ORDER.some((m) => shown[m])) {
       return { date: day, currency: property.baseCurrency || "LKR", meals: [], hidden: true };
     }
     const rows = await prisma.dailyMenuItem.findMany({

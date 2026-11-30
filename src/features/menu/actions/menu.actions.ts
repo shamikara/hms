@@ -156,6 +156,21 @@ export async function saveMealVisibility(input: unknown): Promise<Result> {
   }
 }
 
+/** Show or hide the whole Today's Menu section on the Food page. */
+export async function saveTodayShown(shown: unknown): Promise<Result> {
+  const ctx = await guarded();
+  if (!ctx.ok) return ctx.failure;
+  if (typeof shown !== "boolean") return { success: false, error: "That switch could not be read." };
+  try {
+    await AlaCarteService.saveTodayShown(ctx.propertyId, shown);
+    refreshMenu();
+    return { success: true };
+  } catch (error) {
+    console.error("saveTodayShown failed:", error instanceof Error ? error.message : error);
+    return { success: false, error: "That did not save. Please try again." };
+  }
+}
+
 export async function saveAlaCarteShown(shown: unknown): Promise<Result> {
   const ctx = await guarded();
   if (!ctx.ok) return ctx.failure;

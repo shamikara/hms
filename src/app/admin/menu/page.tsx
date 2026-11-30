@@ -5,7 +5,8 @@ import { AlaCarteBoard } from "@/features/menu/components/AlaCarteBoard";
 
 export default async function MenuPage({ searchParams }: { searchParams: Promise<{ date?: string; tab?: string }> }) {
   const { date, tab } = await searchParams;
-  const carte = tab === "carte";
+  // À la carte is the default tab; a ?date= means the day planner is in use.
+  const carte = tab !== "today" && !date;
   const result = await loadMenuBoard(date);
   const data = result.success && result.data ? result.data : null;
 
@@ -17,11 +18,11 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
   return (
     <div className="space-y-6">
       <nav aria-label="Menus" className="inline-flex gap-1 rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-1">
-        <Link href="/admin/menu" className={tabClass(!carte)} aria-current={!carte ? "page" : undefined}>
-          Today&apos;s menu
-        </Link>
-        <Link href="/admin/menu?tab=carte" className={tabClass(carte)} aria-current={carte ? "page" : undefined}>
+        <Link href="/admin/menu" className={tabClass(carte)} aria-current={carte ? "page" : undefined}>
           À la carte
+        </Link>
+        <Link href="/admin/menu?tab=today" className={tabClass(!carte)} aria-current={!carte ? "page" : undefined}>
+          Today&apos;s menu
         </Link>
       </nav>
       {carte && data ? (
