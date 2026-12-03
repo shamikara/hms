@@ -255,3 +255,13 @@ body {
   .marquee-track { animation: none; }
   .marquee-copy { display: none; }
 }
+
+/* Footer: a small herd walks the far ridge (see PublicFooter) */
+@keyframes herd-walk {
+  from { transform: translateX(-12vw); }
+  to { transform: translateX(105vw); }
+}
+.herd { animation: herd-walk 90s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .herd { animation: none; transform: translateX(62vw); }
+}
