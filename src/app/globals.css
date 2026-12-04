@@ -256,12 +256,84 @@ body {
   .marquee-copy { display: none; }
 }
 
-/* Footer: a small herd walks the far ridge (see PublicFooter) */
+/* Footer: elephants and deer walk the middle ridge (see PublicFooter).    */
+/* The line drifts across the scene; on top of that each animal swings its */
+/* own legs, so they walk rather than slide past like cut-outs.            */
 @keyframes herd-walk {
   from { transform: translateX(-12vw); }
   to { transform: translateX(105vw); }
 }
+/* One stride: the leg swings forward, plants, and is carried back. */
+@keyframes walk-step {
+  0%, 100% { transform: rotate(14deg); }
+  50% { transform: rotate(-14deg); }
+}
+/* The body lifts a little on each footfall, so twice per stride. */
+@keyframes walk-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-0.7px); }
+}
+@keyframes trunk-sway {
+  0%, 100% { transform: rotate(5deg); }
+  50% { transform: rotate(-6deg); }
+}
+@keyframes ear-flap {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-8deg); }
+}
+@keyframes tail-flick {
+  0%, 100% { transform: rotate(7deg); }
+  50% { transform: rotate(-7deg); }
+}
+
 .herd { animation: herd-walk 90s linear infinite; }
+
+/* Each animal gets its own cadence, so they are never in lockstep. The deer
+   at the back of the line step quicker than the elephants in front. */
+.walker { --gait: 1.15s; }
+.herd > .walker:nth-child(2) { --gait: 0.98s; }
+.herd > .walker:nth-child(3) { --gait: 0.72s; }
+.herd > .walker:nth-child(4) { --gait: 0.64s; }
+
+/* `fill-box` makes the percentages refer to the part's own box, so a leg
+   turns about its hip instead of the middle of the whole drawing. */
+.walk-leg,
+.walk-body,
+.walk-trunk,
+.walk-ear,
+.walk-tail { transform-box: fill-box; }
+
+.walk-leg {
+  transform-origin: 50% 6%;
+  animation: walk-step var(--gait) ease-in-out infinite;
+}
+/* The other diagonal pair, half a stride behind. */
+.walk-leg.step-b { animation-delay: calc(var(--gait) / -2); }
+
+.walk-body {
+  transform-origin: 50% 100%;
+  animation: walk-bob calc(var(--gait) / 2) ease-in-out infinite;
+}
+.walk-trunk {
+  transform-origin: 50% 0%;
+  animation: trunk-sway calc(var(--gait) * 2) ease-in-out infinite;
+}
+.walk-ear {
+  transform-origin: 75% 15%;
+  animation: ear-flap calc(var(--gait) * 1.5) ease-in-out infinite;
+}
+.walk-tail {
+  transform-origin: 50% 0%;
+  animation: tail-flick calc(var(--gait) * 1.7) ease-in-out infinite;
+}
+/* The far pair sits behind the body and reads as further away. */
+.walk-far { opacity: 0.6; }
+
 @media (prefers-reduced-motion: reduce) {
   .herd { animation: none; transform: translateX(62vw); }
+  .walk-leg,
+  .walk-body,
+  .walk-trunk,
+  .walk-ear,
+  .walk-tail { animation: none; }
 }

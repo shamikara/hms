@@ -11,33 +11,175 @@ import { SITE } from "@/lib/seo/site";
  * slowly along the far ridge. Pure SVG + CSS, so it costs nothing to render;
  * the walk stops for visitors who prefer reduced motion.
  */
-function Landscape() {
-  const elephant = (
-    <path d="M6 30c0-9 7-15 17-15 6 0 10 2 13 5 2-3 5-4 8-3 4 1 6 5 5 9l-1 6c0 2-1 3-2 3h-1l1-6c-1 2-2 3-4 3v11h-4v-8h-2v8h-4V41c-3 1-7 1-10 0v12h-4v-8h-2v8H8V38c-1-2-2-4-2-8Zm42 3c1 4 2 9 0 12-1 2-3 1-2-1 1-3 0-6-1-9Z" />
-  );
+/**
+ * One elephant, drawn in parts rather than as a single silhouette so the legs
+ * can swing on their own. The far pair is drawn first and dimmed, so the body
+ * covers it and the animal reads as having depth.
+ *
+ * Gait is a diagonal walk: the near foreleg steps with the far hind leg, and
+ * the other pair answers half a stride later. The timing lives in globals.css.
+ */
+function Elephant({ className = "" }: { className?: string }) {
   return (
-    <div aria-hidden className="pointer-events-none relative h-40 w-full overflow-hidden sm:h-56">
-      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-amber-900/10 to-amber-700/15" />
-      <div className="absolute left-[12%] top-8 h-20 w-20 rounded-full bg-gradient-to-b from-amber-200/40 to-orange-500/20 blur-[1px] sm:h-28 sm:w-28" />
-      <svg viewBox="0 0 1440 240" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-full w-full">
-        <path d="M0 150 C 180 110 300 130 450 120 S 760 90 900 115 S 1250 100 1440 125 V240 H0Z" className="fill-stone-800" />
-        <path d="M0 180 C 220 150 380 175 560 165 S 900 140 1080 160 S 1330 150 1440 165 V240 H0Z" className="fill-stone-900" />
-        {/* acacia */}
-        <g className="fill-stone-900">
-          <rect x="1135" y="120" width="7" height="55" rx="2" />
-          <path d="M1138 128 L1112 108 M1138 128 L1166 104" stroke="currentColor" strokeWidth="5" className="stroke-stone-900" />
-          <ellipse cx="1140" cy="104" rx="62" ry="13" />
-          <ellipse cx="1108" cy="110" rx="26" ry="8" />
-          <ellipse cx="1172" cy="99" rx="28" ry="8" />
-        </g>
-        <path d="M0 205 C 260 190 520 215 760 205 S 1200 195 1440 210 V240 H0Z" className="fill-stone-950" />
+    <svg viewBox="0 0 56 56" className={`walker fill-current ${className}`}>
+      <g className="walk-far">
+        {/* far foreleg steps with the near hind leg */}
+        <rect className="walk-leg step-b" x="26.5" y="30" width="5.5" height="19" rx="2.6" />
+        <rect className="walk-leg" x="18.5" y="30" width="5.5" height="19" rx="2.6" />
+      </g>
+      <g className="walk-body">
+        <path
+          className="walk-tail"
+          d="M9.5 24c-3.2 3-3.6 8-1.6 11.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        />
+        <rect x="11" y="20" width="31" height="19" rx="9" />
+        <ellipse cx="44.5" cy="27.5" rx="9.5" ry="10.5" />
+        <path
+          className="walk-trunk"
+          d="M52 32c2.6 4.6 2.2 10-.8 13.6-1 1.2-.2 2.6 1.2 2.2"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="4.2"
+          strokeLinecap="round"
+        />
+        <ellipse className="walk-ear" cx="41" cy="26" rx="6.8" ry="8.6" />
+      </g>
+      <g className="walk-near">
+        <rect className="walk-leg" x="33" y="30" width="6.2" height="21" rx="2.8" />
+        <rect className="walk-leg step-b" x="12.5" y="30" width="6.2" height="21" rx="2.8" />
+      </g>
+    </svg>
+  );
+}
+
+/**
+ * A spotted deer (chital) -- the other animal you see on every Udawalawe
+ * drive. Same four-leg rig as the elephant, so it walks to the same timing
+ * with its own cadence; thinner legs and a quicker step read as a lighter
+ * animal.
+ */
+function Deer({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 56 56" className={`walker fill-current ${className}`}>
+      <g className="walk-far">
+        <rect className="walk-leg step-b" x="30" y="33" width="2.8" height="17" rx="1.4" />
+        <rect className="walk-leg" x="19" y="33" width="2.8" height="17" rx="1.4" />
+      </g>
+      <g className="walk-body">
+        <path
+          className="walk-tail"
+          d="M14 29c-2.2 1-3.4 2.8-3.6 5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+        <rect x="15" y="27" width="24" height="12" rx="6" />
+        {/* neck */}
+        <path d="M35 33 42 19" fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round" />
+        <ellipse cx="44.5" cy="16" rx="5.6" ry="3.6" transform="rotate(-20 44.5 16)" />
+        {/* antlers */}
+        <path
+          className="walk-ear"
+          d="M43 12 40.5 4.5M43 12 46.5 5.5M41.4 7.5 38 6.2M45.6 7.8 49 6"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+        />
+      </g>
+      <g className="walk-near">
+        <rect className="walk-leg" x="34.5" y="33" width="3.2" height="19" rx="1.6" />
+        <rect className="walk-leg step-b" x="16" y="33" width="3.2" height="19" rx="1.6" />
+      </g>
+    </svg>
+  );
+}
+
+/** A flat-topped acacia, the shape that makes a ridge read as dry-zone Sri Lanka. */
+function Acacia({ className = "", style }: { className?: string; style?: React.CSSProperties }) {
+  return (
+    <svg viewBox="0 0 64 56" style={style} className={`fill-current ${className}`}>
+      <rect x="29.5" y="20" width="5" height="36" rx="2" />
+      <path d="M32 25 19 14M32 25 45 12" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" />
+      <ellipse cx="32" cy="12" rx="26" ry="6.5" />
+      <ellipse cx="15.5" cy="17" rx="12" ry="4.4" />
+      <ellipse cx="48.5" cy="15.5" rx="13" ry="5" />
+    </svg>
+  );
+}
+
+/** Acacias along the ridge line. Uneven spacing reads as scrub, not an avenue. */
+const RIDGE_TREES = [
+  { left: "3%", size: "h-5 w-6 sm:h-7 sm:w-8" },
+  { left: "13%", size: "h-4 w-5 sm:h-5 sm:w-6" },
+  { left: "22%", size: "h-6 w-7 sm:h-8 sm:w-9" },
+  { left: "37%", size: "h-4 w-5 sm:h-6 sm:w-7" },
+  { left: "56%", size: "h-5 w-6 sm:h-7 sm:w-8" },
+  { left: "68%", size: "h-4 w-5 sm:h-5 sm:w-6" },
+  { left: "80%", size: "h-6 w-7 sm:h-9 sm:w-10" },
+  { left: "91%", size: "h-4 w-5 sm:h-6 sm:w-7" },
+];
+
+/**
+ * Udawalawe at dusk, flat-design style: the sun low behind layered ridges,
+ * acacias along the skyline, and a few elephants and spotted deer walking the
+ * middle ridge. Every layer is a tone darker than the one behind it, which is
+ * what gives the depth -- no photographs, no images to download.
+ *
+ * Ridges stretch with the viewport (`preserveAspectRatio="none"`), which hills
+ * tolerate; the trees and animals sit in their own layers so they keep their
+ * proportions on a phone.
+ */
+function Landscape() {
+  return (
+    <div aria-hidden className="pointer-events-none relative mt-14 h-52 w-full overflow-hidden sm:h-72">
+      {/* dusk sky */}
+      <div className="absolute inset-0 bg-linear-to-b from-stone-950 via-amber-950/50 to-amber-900/25" />
+
+      {/* the sun, sitting low so the ridges cut across it */}
+      <div className="absolute left-1/2 top-[11%] h-24 w-24 -translate-x-1/2 rounded-full bg-linear-to-b from-amber-200/80 via-orange-400/55 to-orange-600/25 sm:h-36 sm:w-36" />
+
+      {/* furthest mountains, palest -- angular, so they read as distance */}
+      <svg viewBox="0 0 1440 320" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-full w-full">
+        <path
+          className="fill-stone-800"
+          d="M0 196 L128 120 L196 166 L300 96 L408 172 L516 128 L632 186 L726 146 L846 200 L962 138 L1082 192 L1204 132 L1322 186 L1440 150 V320 H0Z"
+        />
+        <path
+          className="fill-stone-900"
+          d="M0 232 C 180 206 320 230 460 220 S 780 196 940 216 S 1250 210 1440 224 V320 H0Z"
+        />
       </svg>
-      {/* herd on the far ridge */}
-      <div className="herd absolute bottom-[45%] left-0 flex items-end gap-1 text-stone-800 sm:bottom-[46%]">
-        <svg viewBox="0 0 56 56" className="h-9 w-9 fill-current sm:h-12 sm:w-12">{elephant}</svg>
-        <svg viewBox="0 0 56 56" className="h-6 w-6 fill-current sm:h-8 sm:w-8">{elephant}</svg>
-        <svg viewBox="0 0 56 56" className="h-8 w-8 fill-current sm:h-11 sm:w-11">{elephant}</svg>
+
+      {/* skyline acacias, standing on the middle ridge */}
+      <div className="absolute inset-x-0 bottom-[30%] h-0 text-stone-950">
+        {RIDGE_TREES.map((t) => (
+          <Acacia key={t.left} className={`absolute bottom-0 ${t.size}`} style={{ left: t.left }} />
+        ))}
       </div>
+
+      {/* the herd, silhouetted against the glow */}
+      <div className="herd absolute bottom-[30%] left-0 flex items-end gap-2 text-stone-950 sm:gap-3">
+        <Elephant className="h-9 w-9 sm:h-12 sm:w-12" />
+        <Elephant className="h-6 w-6 sm:h-8 sm:w-8" />
+        <Deer className="h-5 w-5 sm:h-7 sm:w-7" />
+        <Deer className="h-4 w-4 sm:h-6 sm:w-6" />
+      </div>
+
+      {/* foreground, darkest, in front of the herd */}
+      <svg viewBox="0 0 1440 320" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-full w-full">
+        <path
+          className="fill-stone-950"
+          d="M0 268 C 260 256 520 276 760 268 S 1200 258 1440 274 V320 H0Z"
+        />
+      </svg>
+      <Acacia className="absolute bottom-[9%] left-[7%] h-16 w-20 text-stone-950 sm:h-24 sm:w-28" />
+      <Acacia className="absolute bottom-[7%] right-[10%] h-20 w-24 text-stone-950 sm:h-28 sm:w-32" />
     </div>
   );
 }
@@ -58,9 +200,7 @@ export async function PublicFooter({ locale = "en" }: { locale?: Locale } = {}) 
 
   return (
     <footer className="relative bg-stone-950 text-stone-400 font-sans select-none">
-      <Landscape />
-
-      <div className="relative max-w-7xl mx-auto px-6 sm:px-8 lg:px-16 pt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.3fr_0.9fr_1.4fr_1fr] gap-x-8 gap-y-12">
+      <div className="relative max-w-7xl mx-auto px-6 sm:px-8 lg:px-16 pt-16 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.3fr_0.9fr_1.4fr_1fr] gap-x-8 gap-y-12">
         {/* Brand */}
         <div className="space-y-4 sm:col-span-2 lg:col-span-1">
           <Link href="/" className="flex items-center gap-3 text-white">
@@ -133,13 +273,9 @@ export async function PublicFooter({ locale = "en" }: { locale?: Locale } = {}) 
         </div>
       </div>
 
-      {/* Big name, fading into the night */}
-      <p
-        aria-hidden
-        className="pointer-events-none mt-14 px-2 text-center font-serif text-[15vw] uppercase leading-[0.8] tracking-[0.06em] text-transparent bg-gradient-to-b from-emerald-200/15 via-emerald-200/5 to-transparent bg-clip-text lg:text-[13rem]"
-      >
-        Lily Safari
-      </p>
+      {/* Sunset over the ridge, with the herd walking it. Sits at the very
+          bottom so the page ends on the park rather than on a line of text. */}
+      <Landscape />
 
       {/* extra bottom padding on phones: the fixed chat launcher sits in the
           bottom-right corner and would otherwise cover this line */}
