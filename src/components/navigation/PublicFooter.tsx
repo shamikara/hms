@@ -20,8 +20,11 @@ import { SITE } from "@/lib/seo/site";
  * the other pair answers half a stride later. The timing lives in globals.css.
  */
 function Elephant({ className = "" }: { className?: string }) {
+  // The viewBox stops at the near feet (y 51) and the drawing is pinned to the
+  // bottom of its box, so the hooves are the box's bottom edge: nothing under
+  // them to make the animal look lifted off the ground.
   return (
-    <svg viewBox="0 0 56 56" className={`walker fill-current ${className}`}>
+    <svg viewBox="0 0 56 51" preserveAspectRatio="xMidYMax meet" className={`walker fill-current ${className}`}>
       <g className="walk-far">
         {/* far foreleg steps with the near hind leg */}
         <rect className="walk-leg step-b" x="26.5" y="30" width="5.5" height="19" rx="2.6" />
@@ -64,7 +67,7 @@ function Elephant({ className = "" }: { className?: string }) {
  */
 function Deer({ className = "" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 56 56" className={`walker fill-current ${className}`}>
+    <svg viewBox="0 0 56 52" preserveAspectRatio="xMidYMax meet" className={`walker fill-current ${className}`}>
       <g className="walk-far">
         <rect className="walk-leg step-b" x="30" y="33" width="2.8" height="17" rx="1.4" />
         <rect className="walk-leg" x="19" y="33" width="2.8" height="17" rx="1.4" />
@@ -156,20 +159,35 @@ function Landscape() {
         />
       </svg>
 
-      {/* skyline acacias, standing on the middle ridge */}
-      <div className="absolute inset-x-0 bottom-[30%] h-0 text-stone-950">
+      {/* skyline acacias, standing on the middle ridge. Their feet go a
+          little below the ground line; the ground strip below hides them. */}
+      <div className="absolute inset-x-0 bottom-[28.8%] h-0 text-stone-950">
         {RIDGE_TREES.map((t) => (
           <Acacia key={t.left} className={`absolute bottom-0 ${t.size}`} style={{ left: t.left }} />
         ))}
       </div>
 
-      {/* the herd, silhouetted against the glow */}
-      <div className="herd absolute bottom-[30%] left-0 flex items-end gap-2 text-stone-950 sm:gap-3">
+      {/* the herd, silhouetted against the glow. Feet sit just below the
+          ground line (28.6% vs 30%) so the strip in front covers the hooves. */}
+      <div className="herd absolute bottom-[28.6%] left-0 flex items-end gap-2 text-stone-950 sm:gap-3">
         <Elephant className="h-9 w-9 sm:h-12 sm:w-12" />
         <Elephant className="h-6 w-6 sm:h-8 sm:w-8" />
         <Deer className="h-5 w-5 sm:h-7 sm:w-7" />
         <Deer className="h-4 w-4 sm:h-6 sm:w-6" />
       </div>
+
+      {/* The ground they walk on. The middle ridge behind is a rolling curve,
+          but the herd moves in a straight line, so on its own the animals
+          hovered over every dip and sank into every rise. This near-level
+          strip, the same colour as the ridge, runs in front of their feet at
+          30% (wobbling by under half a percent), so wherever they are the
+          hooves are just inside the ground. */}
+      <svg viewBox="0 0 1440 320" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-full w-full">
+        <path
+          className="fill-stone-900"
+          d="M0 224 C 240 222.8 480 225.2 720 224 S 1200 222.8 1440 224 V320 H0Z"
+        />
+      </svg>
 
       {/* foreground, darkest, in front of the herd */}
       <svg viewBox="0 0 1440 320" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-full w-full">
