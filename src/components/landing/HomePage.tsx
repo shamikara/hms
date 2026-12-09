@@ -8,6 +8,7 @@ import { HeroGallery } from "@/components/landing/HeroGallery";
 import { Highlights } from "@/components/landing/home/Highlights";
 import { RoomsGrid } from "@/components/landing/home/RoomsGrid";
 import { SafariFeature } from "@/components/landing/home/SafariFeature";
+import { SafariDepth } from "@/components/landing/home/SafariDepth";
 import { FoodAndEvenings } from "@/components/landing/home/FoodAndEvenings";
 import { WalkAround } from "@/components/landing/home/WalkAround";
 import { PhotoStrip } from "@/components/landing/home/PhotoStrip";
@@ -64,6 +65,7 @@ export async function HomePage({ locale }: { locale: Locale }) {
         <WalkAround t={t.walk} />
         {rooms && rooms.roomTypes.length > 0 && <RoomsGrid rooms={rooms} t={t.rooms} />}
         <ScrollTitles words={t.dividers.safari} tone="forest" />
+        <SafariDepth t={t.depth} />
         <SafariFeature t={t.safari} />
         <ScrollTitles words={t.dividers.food} reverse tone="stone" />
         <FoodAndEvenings t={t.food} />

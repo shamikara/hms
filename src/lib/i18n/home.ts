@@ -105,6 +105,15 @@ const en = {
     safari: ["Safari", "Elephants", "Udawalawe"],
     food: ["Rice & curry", "The pool", "Firelight"],
   },
+  depth: {
+    label: "A morning in Udawalawe National Park",
+    eyebrow: "A morning in the park",
+    scenes: [
+      { time: "05:45", title: "The gates open", text: "Mist on the reservoir, the mountains still blue. Your driver is already waiting at the gate.", alt: "Udawalawe reservoir with mountains under a cloudy morning sky" },
+      { time: "07:10", title: "Elephants at the water", text: "The herds come down to drink and graze in the cool of the morning.", alt: "A herd of wild elephants on green grassland by the water in Udawalawe" },
+      { time: "08:30", title: "Close enough to hear them", text: "Mothers and calves a few metres from the jeep. Then back to the house for breakfast.", alt: "An elephant mother and calf feeding in the bush beside another elephant" },
+    ],
+  },
   food: {
     eyebrow: "Food & evenings",
     title: "Rice and curry, then the fire",
@@ -245,6 +254,15 @@ const de: HomeDict = {
     safari: ["Safari", "Elefanten", "Udawalawe"],
     food: ["Reis & Curry", "Der Pool", "Lagerfeuer"],
   },
+  depth: {
+    label: "Ein Morgen im Udawalawe-Nationalpark",
+    eyebrow: "Ein Morgen im Park",
+    scenes: [
+      { time: "05:45", title: "Die Tore öffnen sich", text: "Nebel über dem Stausee, die Berge noch blau. Ihr Fahrer wartet schon am Tor.", alt: "Der Udawalawe-Stausee mit Bergen unter einem bewölkten Morgenhimmel" },
+      { time: "07:10", title: "Elefanten am Wasser", text: "Die Herden kommen in der Morgenkühle zum Trinken und Grasen.", alt: "Eine Herde wilder Elefanten auf grünem Grasland am Wasser in Udawalawe" },
+      { time: "08:30", title: "So nah, dass man sie hört", text: "Mütter und Kälber wenige Meter vom Jeep entfernt. Danach zurück zum Frühstück.", alt: "Eine Elefantenmutter mit Kalb beim Fressen im Busch neben einem weiteren Elefanten" },
+    ],
+  },
   food: {
     eyebrow: "Essen & Abende",
     title: "Reis und Curry, dann das Feuer",
@@ -382,6 +400,15 @@ const fr: HomeDict = {
   dividers: {
     safari: ["Safari", "Éléphants", "Udawalawe"],
     food: ["Riz & curry", "La piscine", "Feu de camp"],
+  },
+  depth: {
+    label: "Une matinée dans le parc national d'Udawalawe",
+    eyebrow: "Une matinée dans le parc",
+    scenes: [
+      { time: "05:45", title: "Les portes s'ouvrent", text: "La brume sur le réservoir, les montagnes encore bleues. Votre chauffeur vous attend déjà à l'entrée.", alt: "Le réservoir d'Udawalawe et les montagnes sous un ciel nuageux du matin" },
+      { time: "07:10", title: "Les éléphants à l'eau", text: "Les troupeaux descendent boire et brouter dans la fraîcheur du matin.", alt: "Un troupeau d'éléphants sauvages dans les prairies vertes au bord de l'eau à Udawalawe" },
+      { time: "08:30", title: "Assez près pour les entendre", text: "Des mères et leurs petits à quelques mètres de la jeep. Puis retour à la maison pour le petit-déjeuner.", alt: "Une mère éléphant et son petit se nourrissant dans les buissons près d'un autre éléphant" },
+    ],
   },
   food: {
     eyebrow: "Cuisine & soirées",
